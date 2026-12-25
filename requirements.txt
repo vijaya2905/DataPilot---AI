@@ -1,0 +1,6 @@
+# Planned dependencies. The Phase 1 check uses only Python.
+fastapi
+pandas
+numpy
+plotly
+scikit-learn
