@@ -24,7 +24,7 @@ function icon(id) {
   return `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[id]}"/></svg>`;
 }
 
-let page = 0, sample = true, selected = null, months = 12;
+let page = 0, sample = false, selected = null, months = 12;
 const mobile = matchMedia("(max-width: 800px)");
 const main = $("main");
 $("nav").innerHTML = pages.map((name, i) =>
@@ -63,6 +63,8 @@ $("#theme").onclick = () => {
   const light = !document.body.classList.contains("light");
   setTheme(light);
   try { localStorage.setItem("datapilot-theme", light ? "light" : "dark"); } catch { /* Session only */ }
+  api("preferences",{method:"PUT",body:JSON.stringify({theme:light?"light":"dark"})})
+    .catch(() => notice("Theme applied. Could not save the database preference.",true));
 };
 $("#sample").onclick = () => {
   sample = !sample;
@@ -130,7 +132,7 @@ function charts() {
 
 function upload() {
   return `<article class="upload"><h2>${page ? "Select a file" : "Quick upload"}</h2>
-    <button id="drop">${icon(1)}<span>Drop your file here or <b>browse</b></span><span>CSV or XLSX · Local selection only</span></button>
+    <button id="drop">${icon(1)}<span>Drop your file here or <b>browse</b></span><span>CSV or XLSX · 20 MB maximum</span></button>
     <p id="error" role="alert"></p>
     <div id="selection" role="status"></div>
   </article>`;
@@ -140,8 +142,9 @@ function showSelection() {
   box.replaceChildren();
   if (!selected) return;
   const type = selected.name.split(".").pop().toUpperCase();
-  box.innerHTML = `<strong></strong><p>${selected.size.toLocaleString()} bytes · ${type} · Not uploaded or analyzed</p><button id="remove">Remove file</button>`;
+  box.innerHTML = `<strong></strong><p>${selected.size.toLocaleString()} bytes · ${type} · Not uploaded or analyzed</p><button class="primary" id="analyze">Upload and analyze</button><button id="remove">Remove file</button>`;
   box.querySelector("strong").textContent = selected.name;
+  $("#analyze").onclick = () => run(analyze);
   $("#remove").onclick = () => {
     selected = null;
     $("#error").textContent = "";
@@ -151,11 +154,18 @@ function showSelection() {
 }
 function choose(files) {
   if (!files.length) return;
+  selected = null;
+  showSelection();
+  notice("");
   if (files.length !== 1 || !/\.(csv|xlsx)$/i.test(files[0].name)) {
     $("#error").textContent = "Choose one CSV or XLSX file.";
     return;
   }
   $("#error").textContent = "";
+  if (files[0].size > 20 * 1024 * 1024) {
+    $("#error").textContent = "File exceeds 20 MB.";
+    return;
+  }
   selected = files[0];
   showSelection();
 }
@@ -179,15 +189,6 @@ function enableUpload() {
   showSelection();
 }
 
-const future = {
-  2: ["Prepare your data", "Review missing values, duplicate rows and inconsistent formats.", "Data processing backend"],
-  3: ["Explore your dataset", "Compare columns, inspect distributions and build interactive charts.", "Analytics backend"],
-  4: ["Predict a target column", "Choose an outcome, train a model and evaluate its accuracy.", "Machine learning backend"],
-  5: ["Ask about your data", "Explore a dataset using questions in everyday language.", "AI integration"],
-  6: ["Build a report", "Combine charts and key findings into a downloadable report.", "Report generation backend"],
-  7: ["No saved activity", "Previous uploads and analysis sessions will appear here.", "History database"],
-  8: ["Workspace preferences", "Use the sun or moon button in the header to switch themes. Saved workspace defaults will be available later.", "Backend for workspace defaults"]
-};
 function overview() {
   const activity = ["Sales dataset added", "Channel breakdown created", "Revenue chart updated"];
   return `<div class="row intro"><div><h1>Welcome to DataPilot <b>AI</b></h1><p>Transform Data into Intelligent Insights</p></div>
@@ -196,24 +197,36 @@ function overview() {
     <div class="split">
       ${sample ? `<article><h2>Recent activity <small>Demo</small></h2>
       ${activity.map((a,i)=>`<div class="event c${i}"><span class="tile">${icon([1,3,6][i])}</span>${a}<span>${["5 min ago","24 min ago","1 hr ago"][i]}</span></div>`).join("")}</article>`
-      : `<article class="empty">${icon(3)}<h2>No dataset connected</h2><p>File selection is local. Metrics and activity require backend integration.</p><button id="preview">View sample dashboard</button></article>`}
+      : `<article class="empty">${icon(3)}<h2>No dataset connected</h2><p>Upload a file or restore a saved version.</p><button data-page="7">Open History</button><button id="preview">View sample dashboard</button></article>`}
       ${upload()}
     </div>`;
 }
 function render() {
+  $("#activeVersion").hidden = !dataset && !sample;
+  $("#activeVersion").textContent = sample ? "Sample dashboard · Synthetic data only" :
+    dataset ? dataset.name+" · Version "+dataset.version+" · "+(dataset.version===1?"Original":"Cleaned") : "";
   $("#current").textContent = pages[page];
   document.title = pages[page] + " | DataPilot AI";
   document.querySelectorAll("nav button").forEach((button,i) => {
     if (i === page) button.setAttribute("aria-current","page");
     else button.removeAttribute("aria-current");
   });
-  if (page === 0) main.innerHTML = overview();
+  if (page === 0 && !sample && dataset) main.innerHTML = workspace();
+  else if (page === 4) main.innerHTML = sample || !dataset ? inactive() : mlPage();
+  else if (page === 5) main.innerHTML = sample || !dataset ? inactive() : assistantPage();
+  else if (page === 6) main.innerHTML = reportStudio();
+  else if (page === 7) main.innerHTML = historyPage();
+  else if (page === 8) main.innerHTML = settingsPage();
+  else if (page === 2 || page === 3) main.innerHTML = sample || !dataset ? inactive() : page === 2 ? cleaning() : workspace();
+  else if (page === 0) main.innerHTML = overview();
   else if (page === 1) main.innerHTML = `<h1>Upload Dataset</h1>
-    <p>Select a file on this device. Upload and analysis require a future backend connection.</p>${upload()}`;
-  else {
-    const [title,description,need] = future[page];
-    main.innerHTML = `<h1>${pages[page]}</h1><article class="empty">${icon(page)}<h2>${title}</h2><p>${description}</p><small>Planned · ${need} required</small><button data-page="0">Back to Overview</button></article>`;
-  }
+    <p>Uploads and activity are saved on this computer. Manage saved data in History.</p>${upload()}`;
+  if (page === 7) bindHistory();
+  if (page === 8) bindSettings();
+  bindWorkspace();
+  if ($("#mlTask")) bindML();
+  if ($("#askForm")) bindAssistant();
+  if ($("#studio")) bindReports();
   if ($("#drop")) enableUpload();
   if ($("#preview")) $("#preview").onclick = () => $("#sample").click();
   if ($("#period")) $("#period").onchange = e => {
@@ -222,6 +235,7 @@ function render() {
   };
 }
 function navigate(index) {
+  notice("");
   page = index;
   if (mobile.matches) sidebar(false);
   render();
@@ -233,3 +247,6 @@ document.addEventListener("click", e => {
   if (link) navigate(Number(link.dataset.page));
 });
 render();
+if (!preference) api("storage").then(info => {
+  if (info.theme && !localStorage.getItem("datapilot-theme")) setTheme(info.theme==="light");
+}).catch(() => {});

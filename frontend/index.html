@@ -3,25 +3,33 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
   <title>DataPilot AI</title>
   <link rel="stylesheet" href="style.css">
+  <script src="workspace.js" defer></script>
+  <script src="ml.js" defer></script>
+  <script src="assistant.js" defer></script>
+  <script src="reports.js" defer></script>
+  <script src="history.js" defer></script>
   <script src="script.js" defer></script>
 </head>
 <body>
   <aside id="sidebar">
     <div class="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><path fill="#28e2cd" d="M2 15 38 2 25 38 18 22 32 8 14 19Z"/><path fill="#40adff" d="M14 23 16 28 7 35Z"/></svg><span>DataPilot <b>AI</b></span></div>
     <nav aria-label="Main"></nav>
-    <div class="local"><i></i><span>Local preview</span></div>
+    <div class="local"><i></i><span>Local storage</span></div>
   </aside>
   <button id="shade" aria-label="Close navigation" tabindex="-1"></button>
   <div class="shell">
     <header>
       <button id="menu" aria-controls="sidebar" aria-label="Toggle navigation"></button>
       <span class="crumb">Workspace &nbsp; / &nbsp;</span><strong id="current"></strong>
-      <button id="sample" role="switch" aria-checked="true"><span>Sample <span class="wide">dashboard</span></span><i></i></button>
+      <button id="sample" role="switch" aria-checked="false" aria-label="Sample dashboard"><span>Sample <span class="wide">dashboard</span></span><i></i></button>
       <button id="theme"></button>
       <span class="avatar" aria-label="DataPilot">DP</span>
     </header>
+    <div id="activeVersion" hidden></div>
+    <div id="notice" role="status"></div>
     <main tabindex="-1"></main>
   </div>
   <input hidden type="file" id="file" accept=".csv,.xlsx">
